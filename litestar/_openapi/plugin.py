@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from litestar._openapi.datastructures import OpenAPIContext
@@ -101,9 +102,15 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
             self._openapi = self._build_openapi()
         return self._openapi
 
-    def provide_openapi_schema(self) -> dict[str, Any]:
+    def provide_openapi_schema(self, root_path: str = "") -> dict[str, Any]:
         if not self._openapi_schema:
             self._openapi_schema = self.provide_openapi().to_schema()
+
+        if root_path and self._openapi_schema.get("servers") == [{"url": "/"}]:
+            schema = deepcopy(self._openapi_schema)
+            schema["servers"] = [{"url": root_path.rstrip("/") or "/"}]
+            return schema
+
         return self._openapi_schema
 
     def create_openapi_router(self) -> Router:
@@ -165,7 +172,7 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
 
             @get(paths, media_type=plugin_.media_type, sync_to_thread=False, name=handler_name)
             def _handler(request: Request) -> bytes:
-                return plugin_.render(request, self.provide_openapi_schema())
+                return plugin_.render(request, self.provide_openapi_schema(request.scope.get("root_path", "")))
 
             return _handler
 
