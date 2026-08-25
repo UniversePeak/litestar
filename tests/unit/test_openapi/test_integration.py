@@ -72,6 +72,15 @@ def test_openapi_json(
         assert response.content == encode_json(openapi_schema.to_schema(), serializer)
 
 
+@pytest.mark.parametrize("root_path", ["/api", "/api/v1/"])
+def test_openapi_default_server_uses_root_path(root_path: str) -> None:
+    with create_test_client([], root_path=root_path) as client:
+        response = client.get("/schema/openapi.json")
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["servers"] == [{"url": root_path.rstrip("/")}]
+
+
 @pytest.mark.parametrize(
     "endpoint, schema_path", [("openapi.yaml", "/schema/openapi.yaml"), ("openapi.yml", "/schema/openapi.yml")]
 )
